@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - AgriCare</title>
+  <meta name="description" content="Your AgriCare farm management dashboard.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="index.html" class="logo"><span class="logo-icon">🌿</span>AgriCare</a>
+      <button class="hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+      <div class="nav-links"></div>
+    </nav>
+  </header>
+
+  <main class="dashboard">
+    <div class="dash-header">
+      <h1 id="dashGreeting">Good morning, Farmer! 🌾</h1>
+      <p id="dashDate"></p>
+    </div>
+
+    <div class="dash-grid">
+      <div class="dash-card">
+        <div class="card-label">Total Farm Area</div>
+        <div class="card-value" id="totalArea">-- acres</div>
+        <div class="card-change up">↑ 2.3% from last month</div>
+      </div>
+      <div class="dash-card">
+        <div class="card-label">Crop Health</div>
+        <div class="card-value" id="cropHealth">--%</div>
+        <div class="card-change up" id="healthChange">↑ Excellent</div>
+      </div>
+      <div class="dash-card">
+        <div class="card-label">Soil Moisture</div>
+        <div class="card-value" id="soilMoisture">--%</div>
+        <div class="card-change" id="moistureStatus">Optimal</div>
+      </div>
+      <div class="dash-card">
+        <div class="card-label">Active Sensors</div>
+        <div class="card-value" id="activeSensors">--</div>
+        <div class="card-change up">All online</div>
+      </div>
+    </div>
+
+    <div class="dash-main">
+      <div class="dash-panel">
+        <h3>🌤️ Weather & Conditions <span class="badge">Live</span></h3>
+        <div class="weather-widget">
+          <div class="temp" id="weatherTemp">--°C</div>
+          <div class="details">
+            <span id="weatherCondition">Fetching weather...</span>
+            <span id="weatherDetails">Humidity: --% | Wind: -- km/h</span>
+          </div>
+        </div>
+        <div style="margin-top:1rem">
+          <div style="display:flex;justify-content:space-between;font-size:0.85rem">
+            <span>Soil Moisture</span>
+            <span id="moisturePercent">--%</span>
+          </div>
+          <div class="moisture-bar">
+            <div class="fill" id="moistureFill" style="width:0%"></div>
+          </div>
+        </div>
+        <div style="margin-top:1rem;display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;font-size:0.9rem">
+          <div><strong>🌡️ Temperature:</strong> <span id="soilTemp">--°C</span></div>
+          <div><strong>💧 Humidity:</strong> <span id="humidityVal">--%</span></div>
+          <div><strong>☀️ Sunlight:</strong> <span id="sunlightVal">-- hrs</span></div>
+          <div><strong>🌧️ Rain Chance:</strong> <span id="rainChance">--%</span></div>
+        </div>
+      </div>
+
+      <div class="dash-panel">
+        <h3>📋 Recent Activity</h3>
+        <ul class="activity-list" id="activityList">
+          <li><span class="activity-dot green"></span> Sensors calibrated <span class="activity-time">2h ago</span></li>
+          <li><span class="activity-dot blue"></span> Weather alert: Light rain expected <span class="activity-time">4h ago</span></li>
+          <li><span class="activity-dot green"></span> Irrigation cycle completed <span class="activity-time">6h ago</span></li>
+          <li><span class="activity-dot orange"></span> Nutrient level low in Zone B <span class="activity-time">12h ago</span></li>
+          <li><span class="activity-dot green"></span> Drone survey completed <span class="activity-time">1d ago</span></li>
+        </ul>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { firebaseConfig } from "./js/firebase-config.js";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    function showToast(m, t = "success") {
+      const existing = document.querySelector(".toast");
+      if (existing) existing.remove();
+      const toast = document.createElement("div");
+      toast.className = `toast ${t}`;
+      toast.textContent = m;
+      document.body.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add("show"));
+      setTimeout(() => { toast.classList.remove("show"); setTimeout(() => toast.remove(), 400); }, 3000);
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        showToast("Please log in first", "error");
+        setTimeout(() => { window.location.href = "login.html"; }, 1000);
+        return;
+      }
+
+      // Set greeting
+      const hour = new Date().getHours();
+      let greet = "Good evening";
+      if (hour < 12) greet = "Good morning";
+      else if (hour < 17) greet = "Good afternoon";
+      document.getElementById("dashGreeting").textContent = `${greet}, ${user.displayName || "Farmer"}! 🌾`;
+
+      const now = new Date();
+      document.getElementById("dashDate").textContent = now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+
+      // Load user data from Firestore
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists()) {
+          const data = snap.data();
+          const area = data.farmSize || "—";
+          document.getElementById("totalArea").textContent = `${area} acres`;
+        }
+      } catch (e) { console.log("Firestore read error (ok for demo):", e); }
+
+      // Simulate real-time dashboard data
+      function updateMetrics() {
+        const moisture = Math.floor(Math.random() * 30) + 55;
+        const health = Math.floor(Math.random() * 15) + 80;
+        const sensors = Math.floor(Math.random() * 5) + 8;
+
+        document.getElementById("soilMoisture").textContent = `${moisture}%`;
+        document.getElementById("cropHealth").textContent = `${health}%`;
+        document.getElementById("activeSensors").textContent = sensors;
+        document.getElementById("moisturePercent").textContent = `${moisture}%`;
+
+        const fill = document.getElementById("moistureFill");
+        fill.style.width = `${moisture}%`;
+        fill.className = "fill";
+        if (moisture > 65) fill.classList.add("good");
+        else if (moisture > 40) fill.classList.add("warning");
+        else fill.classList.add("danger");
+
+        const status = document.getElementById("moistureStatus");
+        if (moisture > 65) { status.textContent = "Optimal"; status.className = "card-change up"; }
+        else if (moisture > 40) { status.textContent = "Needs water"; status.className = "card-change down"; }
+        else { status.textContent = "Critical"; status.className = "card-change down"; }
+
+        const healthEl = document.getElementById("healthChange");
+        if (health > 90) healthEl.textContent = "↑ Excellent";
+        else if (health > 75) healthEl.textContent = "↑ Good";
+        else healthEl.textContent = "⚠️ Needs attention";
+
+        const temps = [28, 31, 26, 29, 33, 27, 30];
+        const conditions = ["Sunny", "Partly Cloudy", "Clear", "Cloudy", "Sunny"];
+        const t = temps[Math.floor(Math.random() * temps.length)];
+        const c = conditions[Math.floor(Math.random() * conditions.length)];
+        const hum = Math.floor(Math.random() * 25) + 50;
+        const wind = Math.floor(Math.random() * 15) + 5;
+        const soilT = Math.floor(Math.random() * 6) + 20;
+        const sun = (Math.random() * 6 + 4).toFixed(1);
+        const rain = Math.floor(Math.random() * 40);
+
+        document.getElementById("weatherTemp").textContent = `${t}°C`;
+        document.getElementById("weatherCondition").textContent = c;
+        document.getElementById("weatherDetails").textContent = `Humidity: ${hum}% | Wind: ${wind} km/h`;
+        document.getElementById("soilTemp").textContent = `${soilT}°C`;
+        document.getElementById("humidityVal").textContent = `${hum}%`;
+        document.getElementById("sunlightVal").textContent = `${sun} hrs`;
+        document.getElementById("rainChance").textContent = `${rain}%`;
+      }
+
+      updateMetrics();
+      setInterval(updateMetrics, 10000);
+    });
+  </script>
+</body>
+</html>
